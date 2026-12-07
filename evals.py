@@ -4,6 +4,8 @@ import re
 from mcp import Client, StdioServerParameters
 from agent_graph import SERVER, build_app, run_question
 from mcp_tools import to_langchain_tool
+from langfuse import get_client
+from agent_graph import langfuse_handler
 
 RUNS_PER_CASE = 3   # 1 while debugging, 3 for the real baseline
 
@@ -91,18 +93,25 @@ async def main():
         for case in CASES:
             for run in range(RUNS_PER_CASE):
                 thread_id = f"{case['id']}-{run}"
-                answer, tool_calls = await run_question(app, case["question"], thread_id)
+                answer, tool_calls = await run_question(app, case["question"], thread_id, tags=["eval"])
                 failures = check(case, answer, tool_calls)
+                get_client().create_score(
+                    trace_id=langfuse_handler.last_trace_id,
+                    name="eval_pass",
+                    value=0 if failures else 1,
+                    data_type="BOOLEAN",
+                    comment="; ".join(failures) or None,  # the failure reasons, visible in Langfuse
+                )
                 total += 1
                 if not failures:
                     passed += 1
                     print(f"PASS {thread_id}")
                 else:
                     for failure in failures:
-                        print(f"FAIL {thread_id}")
                         print(f"   - {failure}")
-                        print(f"   answer: {answer[:150]}")
-
+                    print(f"FAIL {thread_id}")
+                    print(f"   answer: {answer[:150]}")
+        get_client().flush()
         print(f"TOTAL: {passed}/{total} ({passed / total:.0%})")
 
 

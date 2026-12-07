@@ -38,12 +38,12 @@ def build_app(tools):
 
     return graph.compile(checkpointer=InMemorySaver())
 
-async def run_question(app, question: str, thread_id: str) -> tuple[str, list[dict]]:
+async def run_question(app, question: str, thread_id: str, tags: list[str] | None = None) -> tuple[str, list[dict]]:
     config = {"configurable": {"thread_id": thread_id}, "callbacks": [langfuse_handler]}
     answer = ""
     tool_calls = []
 
-    with propagate_attributes(session_id=thread_id, trace_name="patient-question"):
+    with propagate_attributes(session_id=thread_id, trace_name="patient-question", tags=tags):
         async for update in app.astream({"messages": [("user", question)]}, config, stream_mode="updates"):
             for node_name, data in update.items():
                 for message in data["messages"]:

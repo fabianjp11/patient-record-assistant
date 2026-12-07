@@ -1,3 +1,6 @@
+import os
+os.environ.setdefault("ANTHROPIC_OPEN_TELEMETRY", "false")
+
 import asyncio
 import sys
 from pathlib import Path
@@ -9,10 +12,15 @@ from langgraph.graph import StateGraph, MessagesState, START
 from langgraph.prebuilt import ToolNode, tools_condition
 from mcp import Client, StdioServerParameters
 
+from langfuse import get_client, propagate_attributes
+from langfuse.langchain import CallbackHandler
+
 from agent_raw import SYSTEM_PROMPT
 from mcp_tools import to_langchain_tool
 
 SERVER = Path(__file__).parent / "mcp_server.py"
+
+langfuse_handler = CallbackHandler()
 
 def build_app(tools):
     llm = ChatAnthropic(model="claude-opus-5-5").bind_tools(tools)  # reads ANTHROPIC_API_KEY
@@ -31,19 +39,20 @@ def build_app(tools):
     return graph.compile(checkpointer=InMemorySaver())
 
 async def run_question(app, question: str, thread_id: str) -> tuple[str, list[dict]]:
-    config = {"configurable": {"thread_id": thread_id}}
+    config = {"configurable": {"thread_id": thread_id}, "callbacks": [langfuse_handler]}
     answer = ""
     tool_calls = []
 
-    async for update in app.astream({"messages": [("user", question)]}, config, stream_mode="updates"):
-        for node_name, data in update.items():
-            for message in data["messages"]:
-                if node_name == "agent":
-                    if message.tool_calls:
-                        for call in message.tool_calls:
-                            tool_calls.append(call)
-                    else:
-                        answer = message.text
+    with propagate_attributes(session_id=thread_id, trace_name="patient-question"):
+        async for update in app.astream({"messages": [("user", question)]}, config, stream_mode="updates"):
+            for node_name, data in update.items():
+                for message in data["messages"]:
+                    if node_name == "agent":
+                        if message.tool_calls:
+                            for call in message.tool_calls:
+                                tool_calls.append(call)
+                        else:
+                            answer = message.text
 
     return answer, tool_calls
 
@@ -54,6 +63,8 @@ async def main():
         tools = [to_langchain_tool(client, t) for t in listed.tools]
 
         app = build_app(tools)
+
+        get_client().flush()
 
         while True:
             question = input("\nYou: ")

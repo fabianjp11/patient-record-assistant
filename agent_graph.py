@@ -15,7 +15,7 @@ from mcp import Client, StdioServerParameters
 from langfuse import get_client, propagate_attributes
 from langfuse.langchain import CallbackHandler
 
-from agent_raw import SYSTEM_PROMPT
+from agent_raw import system_prompt
 from mcp_tools import to_langchain_tool
 
 SERVER = Path(__file__).parent / "mcp_server.py"
@@ -26,7 +26,7 @@ def build_app(tools):
     llm = ChatAnthropic(model="claude-opus-5-5").bind_tools(tools)  # reads ANTHROPIC_API_KEY
 
     async def agent(state: MessagesState):
-        response = await llm.ainvoke([SystemMessage(SYSTEM_PROMPT)] + state["messages"])
+        response = await llm.ainvoke([SystemMessage(system_prompt())] + state["messages"])
         return {"messages": [response]}  # LangGraph APPENDS it to the state
 
     graph = StateGraph(MessagesState)

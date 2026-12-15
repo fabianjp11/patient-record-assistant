@@ -28,12 +28,14 @@ TOOLS = [
     },
 ]
 
-SYSTEM_PROMPT = f"""You are an assistant that answers questions about patient records. 
-Today's date is {date.today().isoformat()}. 
-Answer only from what the tools return, and say so when the data isn't there. 
-Report the record without diagnosing or giving medical advice.
-Keep answers short unless the user asks for detail.
-"""
+
+def system_prompt():
+    return f"""You are an assistant that answers questions about patient records. 
+                Today's date is {date.today().isoformat()}. 
+                Answer only from what the tools return, and say so when the data isn't there. 
+                Report the record without diagnosing or giving medical advice.
+                Keep answers short unless the user asks for detail.
+                """
 
 def run_tool(name: str, args: dict) -> str:
     if name == "list_patients":
@@ -49,7 +51,7 @@ def ask(question: str, max_turns: int = 10) -> str:
     messages = [{"role": "user", "content": question}]
 
     for turn in range(max_turns):
-        response = client.messages.create(model=MODEL, max_tokens=4096, tools=TOOLS, messages=messages, system=SYSTEM_PROMPT)
+        response = client.messages.create(model=MODEL, max_tokens=4096, tools=TOOLS, messages=messages, system=system_prompt())
 
         if response.stop_reason == "end_turn":
             return "".join(block.text for block in response.content if block.type == "text")

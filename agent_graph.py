@@ -39,7 +39,7 @@ def build_app(tools):
     return graph.compile(checkpointer=InMemorySaver())
 
 async def run_question(app, question: str, thread_id: str, tags: list[str] | None = None) -> tuple[str, list[dict]]:
-    config = {"configurable": {"thread_id": thread_id}, "callbacks": [langfuse_handler]}
+    config = {"configurable": {"thread_id": thread_id}, "callbacks": [langfuse_handler], "recursion_limit": 10}
     answer = ""
     tool_calls = []
 

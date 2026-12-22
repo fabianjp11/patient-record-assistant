@@ -75,6 +75,12 @@ uvicorn api:api     # then open http://127.0.0.1:8000/docs
 pytest              # no API key needed
 python evals.py     # calls Claude, so it costs money
 ```
+### With Docker
+
+```
+docker build -t patient-record-assistant .
+docker run -p 8000:8000 -e ANTHROPIC_API_KEY patient-record-assistant
+```
 
 ## Limitations and next steps
 
@@ -84,4 +90,4 @@ python evals.py     # calls Claude, so it costs money
 - **The evals use simple text matching.** They check that an expected value appears in the answer, so a wrong answer that happens to contain the right number would still pass. Next steps are more cases, checking tool arguments, and an LLM judge for open-ended questions.
 - **Patients are found by name.** The model matches names to ids using `list_patients`, which won't scale to large patient lists or handle duplicate names. A search tool would be needed.
 - **The medical-advice rule is only in the prompt.** No eval covers it yet.
-- **Next:** GitHub Actions, Docker, and semantic search over the records.
+- **Next:** semantic search over the records.

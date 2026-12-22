@@ -23,21 +23,22 @@ jobs:
 
       - name: Run tests
         run: pytest -v
+
   docker:
-      needs: test
-      runs-on: ubuntu-latest
-      steps:
-        - uses: actions/checkout@v7
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
 
-        - name: Build image
-          run: docker build -t patient-record-assistant .
+      - name: Build image
+        run: docker build -t patient-record-assistant .
 
-        - name: Smoke test
-          run: |
-            docker run -d --name app -p 8000:8000 patient-record-assistant
-            for i in $(seq 1 30); do
-              curl -fs http://localhost:8000/health && exit 0
-              sleep 1
-            done
-            docker logs app
-            exit 1
+      - name: Smoke test
+        run: |
+          docker run -d --name app -p 8000:8000 patient-record-assistant
+          for i in $(seq 1 30); do
+            curl -fs http://localhost:8000/health && exit 0
+            sleep 1
+          done
+          docker logs app
+          exit 1

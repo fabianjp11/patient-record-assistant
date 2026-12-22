@@ -1,3 +1,4 @@
+import base64
 import json
 import re
 from pathlib import Path
@@ -123,6 +124,38 @@ def get_conditions(patient_id: str, active_only: bool = False) -> list[dict]:
         )
 
     return conditions
+
+
+def get_notes(patient_id: str) -> list[dict]:
+    """[{"id": ..., "date": "2012-04-14", "author": ..., "text": ...}, ...], oldest first.
+    Raise KeyError if the patient_id doesn't exist."""
+    bundles = load_bundles()
+    if patient_id not in bundles:
+        raise KeyError(f"Unknown patient id: {patient_id}")
+
+    notes = []
+    for resource in bundles[patient_id]:
+        if resource.get("resourceType") != "DocumentReference":
+            continue
+
+        authors = resource.get("author", [])
+        author = authors[0].get("display") if authors else None
+
+        contents = resource.get("content", [])
+        data = contents[0].get("attachment", {}).get("data", "") if contents else ""
+        text = base64.b64decode(data).decode("utf-8")
+
+        notes.append(
+            {
+                "id": resource.get("id"),
+                "date": resource.get("date", "")[:10],
+                "author": author,
+                "text": text,
+            }
+        )
+
+    return sorted(notes, key=lambda note: note["date"])
+
 
 if __name__ == "__main__":
     print(get_conditions(list_patients()[0]["id"], True))

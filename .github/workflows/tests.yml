@@ -42,3 +42,5 @@ jobs:
           done
           docker logs app
           exit 1
+      - name: Search works offline
+        run: docker run --rm --network none patient-record-assistant python -c "import notes_index; print(notes_index.search_notes('smoking history', top_k=1)[0]['section'])"

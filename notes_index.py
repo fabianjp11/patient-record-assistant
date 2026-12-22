@@ -9,6 +9,7 @@ import fhir_store
 
 MODEL_NAME = "BAAI/bge-small-en-v1.5"
 CACHE_DIR = Path(__file__).parent / ".model_cache"
+INDEX_FILE = CACHE_DIR / "notes_index.npy"
 
 
 @lru_cache
@@ -25,8 +26,15 @@ def embedding_text(chunk: dict) -> str:
 def build_index() -> tuple[list[dict], np.ndarray]:
     """All chunks plus a matrix with one embedding per row (1194 x 384)."""
     chunks = build_chunks()
+    if INDEX_FILE.exists():
+        matrix = np.load(INDEX_FILE)
+        if matrix.shape[0] == len(chunks):
+            return chunks, matrix
+
     texts = [embedding_text(chunk) for chunk in chunks]
     matrix = np.array(list(get_model().passage_embed(texts)))
+    CACHE_DIR.mkdir(exist_ok=True)
+    np.save(INDEX_FILE, matrix)
     return chunks, matrix
 
 

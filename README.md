@@ -1,5 +1,7 @@
 # Patient Record Assistant
 
+[![Tests](https://github.com/fabianjp11/patient-record-assistant/actions/workflows/tests.yml/badge.svg)](https://github.com/fabianjp11/patient-record-assistant/actions/workflows/tests.yml)
+
 An AI assistant that answers plain-English questions about patient records, such as "How many active conditions does Cleo have?", by looking them up in FHIR data instead of guessing. It's built with Claude, a LangGraph agent, an MCP server for data access, and a FastAPI service, with tracing and eval scores in Langfuse.
 
 > Uses synthetic data only (generated with Synthea). Not for medical use.

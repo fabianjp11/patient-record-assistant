@@ -1,1 +1,85 @@
-# patient-record-assistant
+# Patient Record Assistant
+
+An AI assistant that answers plain-English questions about patient records, such as "How many active conditions does Cleo have?", by looking them up in FHIR data instead of guessing. It's built with Claude, a LangGraph agent, an MCP server for data access, and a FastAPI service, with tracing and eval scores in Langfuse.
+
+> Uses synthetic data only (generated with Synthea). Not for medical use.
+
+## Example
+
+```http
+POST /ask
+{"question": "How many active conditions does Cleo have?"}
+```
+
+```json
+{
+  "answer": "Cleo Paucek has **11 active conditions** on record, out of 30 in total. The other 19 are resolved.\n\nMany of the active entries are social or situational findings rather than diagnoses. Examples include lack of access to transportation, social isolation, part-time employment and medication review due. Let me know if you'd like the full list.",
+  "tools_used": ["list_patients", "get_conditions"],
+  "thread_id": "deaa4586-6fc5-45ff-ab6c-be04e27595cb"
+}
+```
+
+## Architecture
+
+```mermaid
+flowchart LR
+    U[Client] -->|POST /ask| A[FastAPI]
+    A --> G[LangGraph agent]
+    G <--> C[Claude API]
+    G <-->|MCP over stdio| M[MCP server]
+    M --> D[(Synthetic FHIR records)]
+    G -.traces.-> L[Langfuse]
+```
+
+A question sent to `POST /ask` is passed to the LangGraph agent, which asks Claude what to do. Claude first calls `list_patients` to turn "Cleo" into a patient id, then calls `get_conditions` with that id. Both calls go to the MCP server, which reads the FHIR files. Once Claude has the tool results it writes the answer, the API returns it along with the tools it used, and the whole run is sent to Langfuse as a trace.
+
+## Design decisions
+
+- **Data access goes through MCP, not direct function calls.** The LangGraph agent reaches the records only through the MCP server (`mcp_server.py`), which is read-only. The same server can be used by the agent, by Claude Code, or by any other MCP client. The API starts it once at startup and keeps one connection open for all requests.
+- **The tools return pre-computed counts.** `get_conditions` returns `counts` (total, active, resolved) next to the list, and its description tells the model to use them. Some patients have dozens of conditions, and counting a long list is something a model can get wrong. In an early run, the model reported 10 active conditions for a patient with 11, and the next run was correct. Counting now happens in code. Counts always cover all conditions, even with `active_only=True`.
+- **The model is told to answer only from the tool results.** The system prompt tells Claude to say when the data isn't there and not to diagnose or give medical advice. Unknown patient ids come back as tool errors, so the model sees the failure instead of an empty result.
+- **The API has limits on input and run time.** Questions are capped at 500 characters, and `thread_id` must match `^[A-Za-z0-9-]{1,64}$`. Each agent run is limited to 10 graph steps and 60 seconds.
+- **Errors return clear status codes without internal details.** Timeouts return 504, hitting the step limit returns 422, Anthropic rate limits return 503, and other Anthropic errors return 502. Each one returns a fixed message and is logged on the server, with a full traceback for unexpected Anthropic errors.
+- **A small custom adapter connects MCP to LangChain.** `langchain-mcp-adapters` didn't support version 2 of the MCP SDK when I built this, so `mcp_tools.py` converts each MCP tool into a LangChain tool.
+- **I wrote the tool-calling loop by hand first.** `agent_raw.py` calls the Claude API directly, with no framework, to understand what LangGraph does before using it.
+
+## Evals and tests
+
+**Evals** (`evals.py`) run 9 questions through the real agent, 3 times each. They cover patient lookup, active, total and resolved counts, age, the oldest patient, and an unknown patient id. Each run passes only if the answer contains the expected value (for example `11` or `Medication review`) and the expected tool was called. Every run is sent to Langfuse with the `eval` tag and an `eval_pass` score, along with the reason for any failure.
+
+Result: `27/27 (9 questions × 3 runs, December 2026)`.
+
+**Tests** (`pytest`, 14 tests, no API key needed):
+
+- `tests/test_records.py` checks the condition counts for a known patient, that `active_only` filters the list but not the counts, and that an unknown id raises `ToolError`.
+- `tests/test_api.py` uses a fake agent. It checks `/health`, a normal answer, that a `thread_id` is generated when none is sent, that invalid requests return 422, and that each upstream error returns the right status without leaking the error message.
+
+## Run it locally
+
+Developed on Windows with Python 3.14.
+
+```powershell
+git clone https://github.com/fabianjp11/patient-record-assistant.git
+cd patient-record-assistant
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+Set `ANTHROPIC_API_KEY` as an environment variable. Tracing is optional: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_BASE_URL`.
+
+```powershell
+uvicorn api:api     # then open http://127.0.0.1:8000/docs
+pytest              # no API key needed
+python evals.py     # calls Claude, so it costs money
+```
+
+## Limitations and next steps
+
+- **Small dataset.** There are only five patients, and the only data used is demographics and conditions. Medications, observations and encounters aren't used yet.
+- **Conversations live in memory.** `InMemorySaver` loses all threads when the server restarts and only works with a single process. A persistent checkpointer such as SQLite or Postgres would fix that.
+- **No authentication.** Anyone who can reach `/ask` can query every record. Real patient data would need auth, per-user access control and audit logging.
+- **The evals use simple text matching.** They check that an expected value appears in the answer, so a wrong answer that happens to contain the right number would still pass. Next steps are more cases, checking tool arguments, and an LLM judge for open-ended questions.
+- **Patients are found by name.** The model matches names to ids using `list_patients`, which won't scale to large patient lists or handle duplicate names. A search tool would be needed.
+- **The medical-advice rule is only in the prompt.** No eval covers it yet.
+- **Next:** GitHub Actions, Docker, and semantic search over the records.

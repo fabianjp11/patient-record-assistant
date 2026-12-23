@@ -69,6 +69,15 @@ def test_duplicates_are_skipped(fake_model):
     assert texts.count("Quit smoking.") == 1
 
 
+def test_same_text_is_kept_for_each_patient(fake_model, monkeypatch):
+    bob_chunk = {"patient_id": "p2", "patient_name": "Bob", "note_id": "n5", "date": "2024-01-01",
+                 "section": "Social History", "text": "Quit smoking."}
+    monkeypatch.setattr(notes_index, "build_chunks", lambda: CHUNKS + [bob_chunk])
+    hits = notes_index.search_notes("smoking")
+    names = [hit["patient_name"] for hit in hits if " ".join(hit["text"].split()) == "Quit smoking."]
+    assert sorted(names) == ["Ann", "Bob"]
+
+
 def test_index_is_saved_and_reused(fake_model):
     notes_index.build_index()
     notes_index.build_index.cache_clear()

@@ -46,10 +46,16 @@ def search_notes(query: str, patient_id: str | None = None, top_k: int = 5) -> l
     order = np.argsort(-scores)     # chunk positions, highest score first
 
     results = []
+    seen = set()
     for i in order:
         chunk = chunks[i]
         if patient_id is not None and chunk["patient_id"] != patient_id:
             continue
+        # Collapse whitespace so texts that differ only in spacing count as duplicates.
+        key = (chunk["section"], " ".join(chunk["text"].split()))
+        if key in seen:
+            continue
+        seen.add(key)
         results.append({**chunk, "score": round(float(scores[i]), 3)})
         if len(results) == top_k:
             break

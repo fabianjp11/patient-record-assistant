@@ -63,7 +63,31 @@ CASES = [
         "question": "How many of Ignacio's conditions are resolved?",
         "must_contain": ["21"],
         "expected_tools": ["get_conditions"],
-    }
+    },
+    {
+        "id": "fernando-smoking",
+        "question": "Has Fernando ever smoked?",
+        "must_contain": ["17"],
+        "expected_tools": ["search_notes"],
+    },
+    {
+        "id": "fernando-inhaler",
+        "question": "Which inhaler does Fernando use?",
+        "must_contain": ["albuterol"],
+        "expected_tools": ["search_notes"],
+    },
+    {
+        "id": "ignacio-bp-medication",
+        "question": "What medication does Ignacio take for blood pressure?",
+        "must_contain": ["lisinopril"],
+        "expected_tools": ["search_notes"],
+    },
+    {
+        "id": "fernando-allergies",
+        "question": "What is Fernando allergic to?",
+        "must_contain": ["aspirin"],
+        "expected_tools": ["search_notes"],
+    },
 ]
 
 

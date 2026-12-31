@@ -1,0 +1,27 @@
+<main class="chat">
+  <header>
+    <h1>Patient Record Assistant</h1>
+    <button type="button" (click)="newConversation()" [disabled]="loading()">New conversation</button>
+  </header>
+
+  <section class="messages">
+    @for (message of messages(); track $index) {
+      <div class="message {{ message.role }}">
+        <p>{{ message.text }}</p>
+        @if (message.tools?.length) {
+          <small>Tools: {{ message.tools?.join(', ') }}</small>
+        }
+      </div>
+    } @empty {
+      <p class="hint">Try: "Has Fernando ever smoked?" or "Which patients do we have?"</p>
+    }
+    @if (loading()) {
+      <p class="hint">Thinking…</p>
+    }
+  </section>
+
+  <form (ngSubmit)="send()">
+    <input name="question" [(ngModel)]="question" maxlength="500" placeholder="Ask about a patient…" autocomplete="off" />
+    <button type="submit" [disabled]="loading() || !question.trim()">Send</button>
+  </form>
+</main>
